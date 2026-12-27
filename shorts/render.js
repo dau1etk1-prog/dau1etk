@@ -4,7 +4,7 @@ const fs=require('fs'),path=require('path'),{spawn,execFileSync}=require('child_
 const [dir,...a]=process.argv.slice(2),FPS=30,N=4;
 const tm=JSON.parse(fs.readFileSync(path.join(dir,'timing.json')));
 (async()=>{
-  const br=await chromium.launch();
+  const br=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   const open=async()=>{const p=await br.newPage();p.on('pageerror',e=>{console.error(e);process.exit(1)});await p.goto('file://'+path.resolve(dir,'scene.html'));await p.evaluate(t=>init(t),tm);return p};
   if(a[0]==='--stills'){const p=await open();for(const t of a[1].split(','))fs.writeFileSync(path.join(a[2],`s_${(+t).toFixed(2).padStart(5,'0')}.jpg`),Buffer.from(await p.evaluate(t=>frame(t),+t),'base64'));return br.close()}
   const out=a[0]||path.join(dir,'video.mp4'),total=Math.round(tm.duration*FPS),parts=[];
