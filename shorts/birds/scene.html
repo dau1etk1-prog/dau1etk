@@ -1,0 +1,147 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W=1080,H=1920,c=document.getElementById('c').getContext('2d');
+const Y='#FFC629',R='#FF4B3E',B='#63D2F2',INK='#0B1626',PAPER='#F4F1E8',GR='#8FA3BC';
+let T; // timing.json
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), lerp=(a,b,k)=>a+(b-a)*k;
+const out=k=>1-Math.pow(1-cl(k),4), io=k=>{k=cl(k);return k*k*(3-2*k)};
+const back=k=>{k=cl(k);const s=1.5;return 1+(s+1)*Math.pow(k-1,3)+s*Math.pow(k-1,2)};
+const rnd=n=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x)};
+const F=(px,w=800)=>c.font=`${w} ${px}px "Inter Display","Inter"`;
+function text(s,x,y,px,col=PAPER,al='center',w=800){F(px,w);c.textAlign=al;c.textBaseline='middle';c.fillStyle=col;c.fillText(s,x,y)}
+function line(p,col,w,dash){c.beginPath();p.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.strokeStyle=col;c.lineWidth=w;c.lineCap=c.lineJoin='round';c.setLineDash(dash||[]);c.stroke();c.setLineDash([])}
+function rr(x,y,w,h,r,f){c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=f;c.fill()}
+function circ(x,y,r,f){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=f;c.fill()}
+function at(x,y,s,fn,rot=0){c.save();c.translate(x,y);c.rotate(rot);c.scale(s,s);fn();c.restore()}
+function pill(s,x,y,px,bg,fg,k=1){if(k<=0)return;at(x,y,back(k),()=>{F(px);const w=c.measureText(s).width+px*1.1;rr(-w/2,-px*.85,w,px*1.7,px*.45,bg);text(s,0,px*.04,px,fg)})}
+
+function sky(t,ground=1700){
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0B1730');g.addColorStop(.55,'#23406B');g.addColorStop(.85,'#C9744F');g.addColorStop(1,'#E9A25B');
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+  for(let i=0;i<46;i++)circ(rnd(i)*W,rnd(i+99)*800,1.5+rnd(i+7)*2,`rgba(255,255,255,${.25+.3*Math.sin(t*1.5+i)**2})`);
+  c.fillStyle='#16263F';c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=20)c.lineTo(x,ground-90-50*Math.sin(x/210+1)-22*Math.sin(x/83));c.lineTo(W,H);c.fill();
+  c.fillStyle=INK;c.fillRect(0,ground,W,H-ground);
+}
+// опора; возвращает точки изоляторов
+function pole(x,top,bottom,s=1){
+  c.fillStyle='#0A1322';c.fillRect(x-15*s,top,30*s,bottom-top);c.fillRect(x-190*s,top+70*s,380*s,22*s);
+  for(const dx of[-160,160]){for(let i=0;i<3;i++)rr(x+dx*s-20*s,top+(18+i*17)*s,40*s,12*s,6*s,'#A9BDD3')}
+}
+const sag=(x,y,k=40)=>y+k*(1-((x-540)/540)**2);
+function wire(y,k,col='#070D18',w=12){const p=[];for(let x=-60;x<=W+60;x+=20)p.push([x,sag(x,y,k)]);line(p,col,w);return p}
+function charges(y,k,t,n=9,col=Y,r=11,speed=300){for(let i=0;i<n;i++){const x=((i*(W+120)/n+t*speed)%(W+120))-60;const yy=sag(x,y,k);circ(x,yy,r*2.1,'rgba(255,198,41,.22)');circ(x,yy,r,col)}}
+// птица: точка (0,0) это лапки на проводе
+function bird(x,y,s,o={}){at(x,y,s,()=>{
+  const col=o.col||'#F2EBDD',dk=o.dk||'#C4B8A4',b=o.bob||0,sp=o.spread||16;
+  line([[-sp,-62+b],[-sp,-2]],'#E88A3A',7);line([[sp,-62+b],[sp,-2]],'#E88A3A',7);
+  for(const q of[-sp,sp])line([[q-9,0],[q+11,0]],'#E88A3A',7);
+  c.save();c.translate(0,b);
+  c.beginPath();c.moveTo(-60,-105);c.lineTo(-165,-62);c.lineTo(-150,-98);c.lineTo(-64,-138);c.closePath();c.fillStyle=dk;c.fill();
+  c.beginPath();c.ellipse(-6,-116,82,64,-.22,0,7);c.fillStyle=col;c.fill();
+  c.beginPath();c.moveTo(20,-150);c.quadraticCurveTo(28,-222,82,-214);c.quadraticCurveTo(126,-200,112,-160);c.quadraticCurveTo(96,-96,40,-90);c.fillStyle=col;c.fill();
+  circ(76,-172,46,col);
+  c.beginPath();c.moveTo(114,-186);c.lineTo(160,-168);c.lineTo(114,-154);c.fillStyle='#E88A3A';c.fill();
+  c.beginPath();c.ellipse(40,-112,34,26,-.3,0,7);c.fillStyle='rgba(232,120,80,.55)';c.fill();
+  if(o.shock){circ(88,-180,17,'#fff');circ(88,-180,6,INK)}
+  else if(o.blink)line([[78,-180],[98,-180]],INK,6);
+  else{circ(88+(o.look||0),-180,10,INK);circ(91+(o.look||0),-184,3.5,'#fff')}
+  c.save();c.translate(-6,-134);c.rotate(o.wing||0);c.beginPath();c.moveTo(22,-22);c.quadraticCurveTo(-60,-46,-118-(o.wing||0)*50,18);c.quadraticCurveTo(-50,48,20,24);c.closePath();c.fillStyle=dk;c.fill();c.restore();
+  c.restore()})}
+function bolt(x1,y1,x2,y2,seed,w=12){const p=[[x1,y1]];const n=9,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);for(let i=1;i<n;i++){const j=(rnd(seed*13+i)-.5)*70;p.push([x1+dx*i/n-dy/L*j,y1+dy*i/n+dx/L*j])}p.push([x2,y2]);line(p,'rgba(255,198,41,.35)',w*3.2);line(p,Y,w*1.4);line(p,'#fff',w*.55)}
+function man(x,y,s,o={}){at(x,y,s,()=>{const col=o.col||PAPER;
+  line([[0,-190],[-34,-95],[-38,0]],'#33507C',34);line([[0,-190],[34,-95],[38,0]],'#33507C',34);
+  line([[-38,0],[-14,0]],'#0A1322',26);line([[38,0],[62,0]],'#0A1322',26);
+  line([[0,-330],[0,-205]],'#E5683F',74);
+  line([[-20,-340],[-62,-262],[-50,-190]],'#E5683F',26);circ(-50,-184,15,col);
+  const h=o.hand||[62,-200];const e=o.elbow||[62,-262];line([[20,-340],e,h],'#E5683F',26);circ(h[0],h[1],15,col);
+  circ(0,-420,48,col);circ(o.hand?14:-26,-408,6,INK);circ(o.hand?36:4,-408,6,INK);c.beginPath();c.arc(0,-428,52,Math.PI,0);c.fillStyle='#FFC629';c.fill();rr(-62,-434,124,13,6,'#FFC629')})}
+function cross(x,y,r,k){if(k<=0)return;at(x,y,back(k),()=>{line([[-r,-r],[r,r]],R,30);line([[r,-r],[-r,r]],R,30)})}
+
+const S={
+hook(t,u,d){ // общий план, наезд
+  const z=lerp(1,1.16,io(u/d));c.save();c.translate(540,820);c.scale(z,z);c.translate(-540,-820);
+  sky(t);for(const px of[110,970]){pole(px,738,1700);pole(px,998,1700)}wire(700,150);wire(960,150,'#070D18',9);
+  const b=i=>Math.sin(t*5+i)*3;
+  bird(262,sag(262,700,150),.85,{bob:b(1),col:'#8FB4D9',dk:'#5F86B0',blink:(t*1.3)%2<.12});
+  bird(545,sag(545,700,150),1.08,{bob:b(2),look:Math.sin(t*3)*4});
+  bird(815,sag(815,700,150),.85,{bob:b(3),col:'#E9A56B',dk:'#BC7843'});
+  c.restore();
+  const k=(u-.75)*4;if(k>0)at(540,430,back(k),()=>{for(const[a,x]of[[-.2,-150],[0,0],[.2,150]])at(x,Math.abs(x)*.15,1,()=>text('?',0,0,190,Y),a)});
+},
+volts(t,u,d){sky(t);wire(980,30,'#070D18',22);charges(980,30,t,8,Y,13,420);
+  bird(540,sag(540,980,30),2.05,{bob:Math.sin(t*4)*2,blink:(u>1.9&&u<2.05)||(u>2.4&&u<2.55),look:Math.sin(t*2)*4});
+  const n=Math.round(10000*out(u/1.2)/50)*50;const p=1+.05*Math.sin(cl((u-1.2)*5)*Math.PI);
+  at(540,390,p*back(u*4),()=>text(String(n).replace(/\B(?=(\d{3})+$)/g,' ')+' В',0,0,190,Y));
+},
+rule(t,u,d){ // сообщающиеся сосуды
+  c.fillStyle='#10213A';c.fillRect(0,0,W,H);
+  const half=d*.42;const tank=(cx,cy,l1,l2,flow,title,col,k)=>at(cx,cy,out(k)*.15+.85,()=>{c.globalAlpha=cl(k*2);
+    const w=210,h=300,g=150;c.fillStyle=B;
+    c.fillRect(-g-w,h/2-l1,w,l1);c.fillRect(g,h/2-l2,w,l2);c.fillRect(-g-2,h/2-56,2*g+4,56);
+    line([[-g-w,-h/2],[-g-w,h/2],[g+w,h/2],[g+w,-h/2]],PAPER,12);line([[-g,-h/2],[-g,h/2-62],[g,h/2-62],[g,-h/2]],PAPER,12);
+    if(flow)for(let i=0;i<4;i++){const x=((i*75+t*260)%300)-150;c.globalAlpha=cl(k*2)*cl((150-Math.abs(x))/40);line([[x-14,h/2-42],[x+6,h/2-28],[x-14,h/2-14]],INK,9)}
+    c.globalAlpha=cl(k*2);text(title,0,-h/2-75,66,col);c.globalAlpha=1});
+  tank(540,480,170,170,false,'Поровну: тока нет',PAPER,u*3+.35);
+  tank(540,1010,270,110,true,'Есть разница: ток идёт',Y,(u-half)*3.5);
+},
+feet(t,u,d){sky(t);const y=1010;wire(y,10,'#070D18',30);
+  const z=1;charges(y,10,t,9,Y,15,380);
+  bird(540,sag(540,y,10)-12,2.7,{spread:42,look:3,blink:u>1&&u<1.12});
+  const xs=[540-113,540+113];
+  xs.forEach((x,i)=>{const k=(u-.5-i*.25)*4;if(k<=0)return;c.globalAlpha=cl(k);line([[x,y+40],[x+(i?95:-95),y+112]],PAPER,6);c.globalAlpha=1;pill('10 000 В',x+(i?150:-150),y+155,54,Y,INK,k)});
+  pill('Разница ≈ 0',540,340,92,PAPER,INK,(u-1.95)*4);
+},
+danger(t,u,d){const hit=1.85,z=u>hit&&u<hit+.5?12*(1-(u-hit)/.5):0;c.save();c.translate((rnd(Math.floor(t*30))-.5)*z*2,(rnd(Math.floor(t*30)+5)-.5)*z*2);
+  sky(t);const y1=1110,y2=480;wire(y2,14,'#070D18',22);wire(y1,14,'#070D18',22);
+  const x=600,w=io((u-.6)/1.1)*1.05,dead=u>hit;
+  if(!dead){charges(y1,14,t,7,Y,12,380);charges(y2,14,-t+100,7,B,12,380)}
+  if(u<hit+1.25){
+    bird(x,sag(x,y1,14)-6,2.1,{wing:w,shock:u>hit-.1,col:dead?'#2A3448':undefined,dk:dead?'#151D2C':undefined});
+    if(dead){const a=Math.floor(t*20);bolt(x-190,y2+12,x-20,y1-290,a,13);bolt(x-20,y1-290,x,y1+12,a+3,13)}
+  }else{ // цепь погасла, остались перья
+    const v=u-hit-1.25;for(let i=0;i<9;i++){const fx=x-190+i*48+Math.sin(v*3+i)*36,fy=760+rnd(i)*170+v*150;at(fx,fy,1.25,()=>{c.beginPath();c.ellipse(0,0,34,11,0,0,7);c.fillStyle=i%2?'#C4B8A4':'#F2EBDD';c.fill();line([[-40,0],[30,0]],'#8D826F',3)},Math.sin(v*2.4+i)*.8)}
+  }
+  c.restore();
+  if(u>hit&&u<hit+.16){c.fillStyle=`rgba(255,255,255,${.85*(1-(u-hit)/.16)})`;c.fillRect(0,0,W,H)}
+  pill('Цепь замкнулась',540,290,84,R,'#fff',(u-hit-.15)*5);
+},
+human(t,u,d){sky(t,1210);
+  const hx=640,hy=640;line([[-40,330],[200,420],[430,560],[hx,hy],[720,740],[735,850]],'#070D18',18);
+  const x=500,s=1.28,g=1210;const reach=out((u-.5)/.8);const hand=[lerp(62,(hx-x)/s,reach),lerp(-200,(hy-g)/s,reach)],el=[lerp(66,84,reach),lerp(-265,-372,reach)];
+  man(x,g,s,{hand,elbow:el});
+  const k=cl((u-1.35)/.8);if(k>0){const path=[[hx,hy],[x+el[0]*s,g+el[1]*s],[x,g-330*s],[x,g-190*s],[x+34*s,g-95*s],[x+38*s,g+10]];
+    let L=0,seg=[];for(let i=1;i<path.length;i++){const l=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);seg.push(l);L+=l}
+    let r=L*k,p=[path[0]];for(let i=0;i<seg.length&&r>0;i++){const q=cl(r/seg[i]);p.push([lerp(path[i][0],path[i+1][0],q),lerp(path[i][1],path[i+1][1],q)]);r-=seg[i]}
+    line(p,'rgba(255,75,62,.4)',44);line(p,R,20);line(p,'#fff',7,[6,34]);
+    if(k>=1)for(let i=0;i<3;i++){const q=(u*1.3+i/3)%1;c.beginPath();c.ellipse(x+38*s,g+14,40+q*210,10+q*34,0,0,Math.PI);c.strokeStyle=`rgba(255,75,62,${1-q})`;c.lineWidth=9;c.stroke()}}
+  pill('Ток уходит в землю',540,300,78,R,'#fff',(u-1.9)*5);
+},
+safety(t,u,d){const g=1080;sky(t,g);
+  pole(150,430,g,1);line([[310,500],[330,700],[300,900],[255,g+30]],'#070D18',15);line([[255,g+30],[330,g+52],[390,g+40]],'#070D18',15);
+  for(let i=0;i<4;i++){const q=(u*.55+i/4)%1;c.beginPath();c.ellipse(330,g+50,30+q*330,9+q*95,0,0,7);c.strokeStyle=`rgba(255,75,62,${.95*(1-q)})`;c.lineWidth=11;c.stroke()}
+  if(Math.sin(t*37)>.2)bolt(390,g+40,440,g-30,Math.floor(t*15),6);
+  const x=lerp(640,850,io((u-.4)/1.1));man(x,g+30,.88,{});
+  const k=out((u-1.35)*2.2);if(k>0){const a=330,b=lerp(a,850,k);line([[a,g+175],[b,g+175]],PAPER,8);line([[a,g+150],[a,g+200]],PAPER,8);line([[b,g+150],[b,g+200]],PAPER,8);pill('8 метров',590,g+175,60,PAPER,INK,(u-1.5)*4)}
+  const q=(u-2.75)*4.5;if(q>0)at(600,370,back(q)*(1+.025*Math.sin(t*9)),()=>{text('112',0,0,300,Y)});
+}};
+
+function captions(t){
+  const L=T.lines.find(l=>t>=l.start-.06&&t<l.end+.24);if(!L)return;
+  const words=(L.cap||L.say).split(' ').map(w=>w.split('~'));const wt=([a,b])=>(b||a).length+2+(/[.,?!]$/.test(a)?4:0);const tot=words.reduce((a,w)=>a+wt(w),0);
+  let acc=0;const W_=words.map(w=>{const s=L.start+(L.end-L.start)*acc/tot;acc+=wt(w);return{w:w[0],s,e:L.start+(L.end-L.start)*acc/tot}});
+  const g=[];let cur=[];W_.forEach(w=>{if(cur.length&&[...cur,w].map(x=>x.w).join(' ').length>18){g.push(cur);cur=[]}cur.push(w);if(/[.,?!]$/.test(w.w)){g.push(cur);cur=[]}});if(cur.length)g.push(cur);
+  let G=g[0];for(const x of g)if(t>=x[0].s-.04)G=x;
+  let px=88;F(px,900);const sp=()=>c.measureText(' ').width,full=()=>G.reduce((a,x)=>a+c.measureText(x.w).width,0)+sp()*(G.length-1);
+  if(full()>880){px*=880/full();F(px,900)}
+  const y=1445,k=back((t-G[0].s+.04)*8)*.12+.88;at(540,y,k,()=>{F(px,900);let x=-full()/2;c.textAlign='left';c.textBaseline='middle';c.lineJoin='round';
+    for(const w of G){c.strokeStyle='#050A14';c.lineWidth=22;c.strokeText(w.w,x,0);x+=c.measureText(w.w).width+sp()}
+    x=-full()/2;for(const w of G){c.fillStyle=t>=w.s-.03&&t<w.e?Y:'#fff';c.fillText(w.w,x,0);x+=c.measureText(w.w).width+sp()}});
+}
+function render(t){
+  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;
+  let i=0;T.lines.forEach((l,j)=>{if(t>=l.start-.14)i=j});const L=T.lines[i],s0=i?L.start-.14:0,e=i+1<T.lines.length?T.lines[i+1].start-.14:T.duration;
+  c.save();S[L.id](t,t-s0,e-s0);c.restore();captions(t);
+}
+async function init(tm){T=tm;await Promise.all([800,900].map(w=>document.fonts.load(`${w} 80px "Inter Display"`)));await document.fonts.ready}
+function frame(t){render(t);return document.getElementById('c').toDataURL('image/jpeg',.95).slice(23)}
+</script>
