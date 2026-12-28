@@ -14,10 +14,10 @@ node render.js birds                   # video.mp4, нужны playwright, ffmpe
 
 ## 3D-ролик `drop` (путь капли)
 
-Сцена на three.js лежит в `drop/main.js`. Перед рендером её нужно собрать:
+Сцены на three.js лежат в `drop/main.js`, графический движок (PBR, лес, отражения, bloom, объёмный свет, цветокоррекция) в `fx.js`. Перед рендером её нужно собрать:
 
 ```
 npm install
-npx esbuild drop/main.js --bundle --minify --loader:.otf=binary --outfile=drop/bundle.js
+npx esbuild drop/main.js --bundle --minify --outfile=drop/bundle.js
 python tts.py drop <папка голоса> && python drop/sound.py && node render.js drop
 ```
